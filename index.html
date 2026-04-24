@@ -1,0 +1,305 @@
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { Search, Shield, Crosshair, PlusSquare, Info, ChevronRight, X } from 'lucide-react';
+
+// ==========================================
+// 1. データ定義エリア
+// ご自身で新しいキャラクターやアンチピックを追加・編集できます
+// ==========================================
+
+const HEROES = [
+  // タンク (Tank)
+  { id: 'dva', name: 'D.Va', role: 'tank', color: 'bg-pink-500' },
+  { id: 'winston', name: 'ウィンストン', role: 'tank', color: 'bg-slate-400' },
+  { id: 'reinhardt', name: 'ラインハルト', role: 'tank', color: 'bg-slate-300' },
+  { id: 'zarya', name: 'ザリア', role: 'tank', color: 'bg-pink-600' },
+  { id: 'roadhog', name: 'ロードホッグ', role: 'tank', color: 'bg-yellow-700' },
+  { id: 'orisa', name: 'オリーサ', role: 'tank', color: 'bg-green-600' },
+  { id: 'sigma', name: 'シグマ', role: 'tank', color: 'bg-teal-500' },
+  { id: 'ramattra', name: 'ラマットラ', role: 'tank', color: 'bg-purple-800' },
+  { id: 'doomfist', name: 'ドゥームフィスト', role: 'tank', color: 'bg-orange-700' },
+
+  // ダメージ (Damage)
+  { id: 'genji', name: 'ゲンジ', role: 'damage', color: 'bg-green-400' },
+  { id: 'tracer', name: 'トレーサー', role: 'damage', color: 'bg-yellow-400' },
+  { id: 'pharah', name: 'ファラ', role: 'damage', color: 'bg-blue-500' },
+  { id: 'reaper', name: 'リーパー', role: 'damage', color: 'bg-slate-800' },
+  { id: 'widowmaker', name: 'ウィドウメイカー', role: 'damage', color: 'bg-purple-700' },
+  { id: 'cassidy', name: 'キャスディ', role: 'damage', color: 'bg-red-600' },
+  { id: 'mei', name: 'メイ', role: 'damage', color: 'bg-blue-300' },
+  { id: 'sombra', name: 'ソンブラ', role: 'damage', color: 'bg-purple-500' },
+  { id: 'bastion', name: 'バスティオン', role: 'damage', color: 'bg-orange-400' },
+  { id: 'symmetra', name: 'シンメトラ', role: 'damage', color: 'bg-cyan-500' },
+  { id: 'junkrat', name: 'ジャンクラット', role: 'damage', color: 'bg-yellow-500' },
+  { id: 'ashe', name: 'アッシュ', role: 'damage', color: 'bg-slate-200' },
+  { id: 'soldier76', name: 'ソルジャー76', role: 'damage', color: 'bg-blue-600' },
+  { id: 'hanzo', name: 'ハンゾー', role: 'damage', color: 'bg-yellow-800' },
+  { id: 'echo', name: 'エコー', role: 'damage', color: 'bg-cyan-300' },
+  { id: 'torbjorn', name: 'トールビョーン', role: 'damage', color: 'bg-red-700' },
+
+  // サポート (Support)
+  { id: 'ana', name: 'アナ', role: 'support', color: 'bg-blue-700' },
+  { id: 'mercy', name: 'マーシー', role: 'support', color: 'bg-yellow-200' },
+  { id: 'zenyatta', name: 'ゼニヤッタ', role: 'support', color: 'bg-yellow-600' },
+  { id: 'lucio', name: 'ルシオ', role: 'support', color: 'bg-green-500' },
+  { id: 'moira', name: 'モイラ', role: 'support', color: 'bg-purple-600' },
+  { id: 'brigitte', name: 'ブリギッテ', role: 'support', color: 'bg-orange-500' },
+  { id: 'kiriko', name: 'キリコ', role: 'support', color: 'bg-red-500' },
+];
+
+// キャラクターIDをキーにして、そのキャラに対するアンチピックのID配列を指定します
+const ANTI_PICKS = {
+  'dva': ['zarya', 'symmetra', 'mei', 'winston'],
+  'winston': ['reaper', 'bastion', 'roadhog', 'dva'],
+  'reinhardt': ['pharah', 'junkrat', 'bastion', 'ramattra', 'sombra'],
+  'zarya': ['pharah', 'widowmaker', 'reinhardt', 'bastion'],
+  'roadhog': ['ana', 'zenyatta', 'reaper', 'mei'],
+  'orisa': ['zarya', 'symmetra', 'genji', 'tracer'],
+  'sigma': ['winston', 'doomfist', 'lucio', 'moira'],
+  'ramattra': ['ana', 'zenyatta', 'roadhog', 'pharah'],
+  'doomfist': ['sombra', 'ana', 'orisa', 'pharah'],
+
+  'genji': ['winston', 'zarya', 'moira', 'mei', 'symmetra'],
+  'tracer': ['torbjorn', 'cassidy', 'moira', 'winston'],
+  'pharah': ['cassidy', 'ashe', 'widowmaker', 'soldier76', 'dva'],
+  'reaper': ['pharah', 'widowmaker', 'ana', 'ashe'],
+  'widowmaker': ['genji', 'winston', 'sombra', 'dva'],
+  'cassidy': ['widowmaker', 'hanzo', 'ana', 'dva'],
+  'mei': ['pharah', 'widowmaker', 'tracer', 'zarya'],
+  'sombra': ['winston', 'hanzo', 'mei', 'cassidy'],
+  'bastion': ['genji', 'hanzo', 'junkrat', 'ana'],
+  'symmetra': ['pharah', 'winston', 'junkrat'],
+  'junkrat': ['pharah', 'echo', 'widowmaker', 'zarya'],
+
+  'ana': ['genji', 'tracer', 'winston', 'dva', 'sombra'],
+  'mercy': ['widowmaker', 'tracer', 'roadhog', 'cassidy'],
+  'zenyatta': ['sombra', 'tracer', 'widowmaker', 'genji'],
+  'lucio': ['mei', 'cassidy', 'roadhog', 'sombra'],
+  'moira': ['ana', 'roadhog', 'dva', 'widowmaker'],
+  'brigitte': ['pharah', 'junkrat', 'echo', 'ramattra'],
+  'kiriko': ['tracer', 'genji', 'sombra', 'winston']
+};
+
+// ==========================================
+// 2. ユーティリティ関数とコンポーネント
+// ==========================================
+
+const getHeroById = (id) => HEROES.find(hero => hero.id === id);
+
+// ロールに応じたアイコンを返すコンポーネント
+const RoleIcon = ({ role, className = "w-4 h-4" }) => {
+  switch (role) {
+    case 'tank': return <Shield className={className} />;
+    case 'damage': return <Crosshair className={className} />;
+    case 'support': return <PlusSquare className={className} />;
+    default: return null;
+  }
+};
+
+// ==========================================
+// 3. メインアプリケーション
+// ==========================================
+
+export default function App() {
+  const [selectedHeroId, setSelectedHeroId] = useState(null);
+  const [roleFilter, setRoleFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  
+  const detailSectionRef = useRef(null);
+
+  // フィルターと検索の適用
+  const filteredHeroes = useMemo(() => {
+    return HEROES.filter(hero => {
+      const matchRole = roleFilter === 'all' || hero.role === roleFilter;
+      const matchSearch = hero.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                          hero.id.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchRole && matchSearch;
+    });
+  }, [roleFilter, searchQuery]);
+
+  // キャラクターを選択した時の処理
+  const handleSelectHero = (id) => {
+    setSelectedHeroId(id);
+    // 詳細エリアにスムーズにスクロールする
+    setTimeout(() => {
+      detailSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 100);
+  };
+
+  const selectedHero = selectedHeroId ? getHeroById(selectedHeroId) : null;
+  const antiPickIds = selectedHeroId ? (ANTI_PICKS[selectedHeroId] || []) : [];
+
+  return (
+    <div className="min-h-screen bg-slate-950 text-slate-200 font-sans selection:bg-orange-500 selection:text-white">
+      
+      {/* --- ヘッダー --- */}
+      <header className="bg-slate-900 border-b border-slate-800 sticky top-0 z-10 shadow-md">
+        <div className="max-w-6xl mx-auto px-4 py-4 flex items-center gap-3">
+          <div className="w-8 h-8 rounded bg-orange-500 flex items-center justify-center text-slate-900 font-black italic">
+            OW
+          </div>
+          <h1 className="text-xl font-bold text-slate-100 uppercase tracking-wider">
+            Anti-Pick Guide
+          </h1>
+        </div>
+      </header>
+
+      <main className="max-w-6xl mx-auto px-4 py-8 flex flex-col gap-8">
+        
+        {/* --- 詳細表示エリア (キャラクター選択時のみ表示) --- */}
+        <div ref={detailSectionRef} className="scroll-mt-24">
+          {selectedHero && (
+            <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-300">
+              
+              {/* 選択されたヒーローのヘッダー情報 */}
+              <div className="relative p-6 sm:p-8 flex items-center justify-between overflow-hidden">
+                <div className={`absolute inset-0 opacity-20 ${selectedHero.color}`}></div>
+                
+                <div className="relative z-10 flex items-center gap-6">
+                  {/* ヒーローアイコン (イニシャルで代用) */}
+                  <div className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full flex items-center justify-center text-3xl font-bold text-white shadow-lg ${selectedHero.color}`}>
+                    {selectedHero.name.charAt(0)}
+                  </div>
+                  
+                  <div>
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="px-2 py-1 bg-slate-800 rounded text-xs font-semibold text-slate-400 uppercase flex items-center gap-1">
+                        <RoleIcon role={selectedHero.role} className="w-3 h-3" />
+                        {selectedHero.role}
+                      </span>
+                    </div>
+                    <h2 className="text-3xl sm:text-4xl font-bold text-white">
+                      {selectedHero.name}
+                    </h2>
+                    <p className="text-slate-400 mt-1">に対するアンチピック (対策キャラクター)</p>
+                  </div>
+                </div>
+
+                <button 
+                  onClick={() => setSelectedHeroId(null)}
+                  className="relative z-10 p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-full transition-colors"
+                  aria-label="閉じる"
+                >
+                  <X className="w-6 h-6" />
+                </button>
+              </div>
+
+              {/* アンチピック一覧 */}
+              <div className="p-6 sm:p-8 bg-slate-900/50 border-t border-slate-800">
+                {antiPickIds.length > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                    {antiPickIds.map(id => {
+                      const antiHero = getHeroById(id);
+                      if (!antiHero) return null;
+                      return (
+                        <button
+                          key={id}
+                          onClick={() => handleSelectHero(id)}
+                          className="group flex flex-col items-center gap-3 p-4 bg-slate-800 hover:bg-slate-700 border border-slate-700 hover:border-orange-500 rounded-xl transition-all hover:-translate-y-1 shadow-sm"
+                        >
+                          <div className={`w-14 h-14 rounded-full flex items-center justify-center text-xl font-bold text-white shadow-inner ${antiHero.color} group-hover:ring-2 ring-orange-500 ring-offset-2 ring-offset-slate-800 transition-all`}>
+                            {antiHero.name.charAt(0)}
+                          </div>
+                          <div className="text-center">
+                            <span className="block font-semibold text-slate-200 group-hover:text-orange-400 transition-colors">
+                              {antiHero.name}
+                            </span>
+                            <span className="text-xs text-slate-500 uppercase flex items-center justify-center gap-1 mt-1">
+                              <RoleIcon role={antiHero.role} className="w-3 h-3" />
+                              {antiHero.role}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-2 text-slate-400 py-8 justify-center">
+                    <Info className="w-5 h-5" />
+                    <p>このキャラクターのアンチピックデータはまだ登録されていません。</p>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* --- 検索とフィルター --- */}
+        <div className="flex flex-col sm:flex-row gap-4 items-center justify-between">
+          <h3 className="text-xl font-semibold flex items-center gap-2">
+            ヒーロー一覧
+          </h3>
+          
+          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+            {/* 検索バー */}
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <input
+                type="text"
+                placeholder="ヒーローを検索..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full sm:w-64 bg-slate-800 border border-slate-700 rounded-lg pl-9 pr-4 py-2 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 transition-colors"
+              />
+            </div>
+
+            {/* ロールフィルター */}
+            <div className="flex bg-slate-800 rounded-lg p-1 border border-slate-700">
+              {['all', 'tank', 'damage', 'support'].map((role) => (
+                <button
+                  key={role}
+                  onClick={() => setRoleFilter(role)}
+                  className={`px-3 py-1.5 text-xs font-semibold uppercase rounded-md flex items-center gap-1.5 transition-colors ${
+                    roleFilter === role 
+                      ? 'bg-orange-500 text-slate-900' 
+                      : 'text-slate-400 hover:text-white hover:bg-slate-700'
+                  }`}
+                >
+                  {role !== 'all' && <RoleIcon role={role} />}
+                  {role}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* --- ヒーロー一覧グリッド --- */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4">
+          {filteredHeroes.length > 0 ? (
+            filteredHeroes.map(hero => (
+              <button
+                key={hero.id}
+                onClick={() => handleSelectHero(hero.id)}
+                className={`group relative overflow-hidden rounded-xl border transition-all duration-200 aspect-[3/4] flex flex-col justify-end p-4 text-left
+                  ${selectedHeroId === hero.id 
+                    ? 'border-orange-500 ring-1 ring-orange-500 bg-slate-800' 
+                    : 'border-slate-800 bg-slate-900 hover:border-slate-600 hover:bg-slate-800'
+                  }`}
+              >
+                {/* 背景のグラデーション/カラー装飾 */}
+                <div className={`absolute top-0 right-0 w-32 h-32 blur-3xl opacity-20 rounded-full -mr-10 -mt-10 transition-opacity group-hover:opacity-40 ${hero.color}`}></div>
+                
+                <div className="relative z-10">
+                  <div className={`w-10 h-10 mb-3 rounded-full flex items-center justify-center text-lg font-bold text-white shadow-md ${hero.color}`}>
+                    {hero.name.charAt(0)}
+                  </div>
+                  <span className="block font-bold text-slate-200 group-hover:text-white mb-1">
+                    {hero.name}
+                  </span>
+                  <span className="text-xs font-medium text-slate-500 uppercase flex items-center gap-1">
+                    <RoleIcon role={hero.role} className="w-3 h-3" />
+                    {hero.role}
+                  </span>
+                </div>
+              </button>
+            ))
+          ) : (
+            <div className="col-span-full py-12 text-center text-slate-500">
+              条件に一致するヒーローが見つかりません。
+            </div>
+          )}
+        </div>
+
+      </main>
+    </div>
+  );
+}
